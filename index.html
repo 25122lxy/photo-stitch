@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>照片拼接工具</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%233b82f6'/><text x='50' y='68' font-size='50' text-anchor='middle' fill='white' font-family='system-ui'>📷</text></svg>">
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <style>
+    :root {
+      --color-primary: #1e293b;
+      --color-bg: #f5f7fa;
+      --color-text: #334155;
+      --color-accent: #3b82f6;
+      --color-border: #e2e8f0;
+      --radius-lg: 28px;
+      --radius-md: 16px;
+      --shadow-sm: 0 2px 8px rgba(0,0,0,0.08);
+      --shadow-md: 0 4px 16px rgba(0,0,0,0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--color-bg);
+      color: var(--color-text);
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--color-primary);
+    }
+
+    .header p {
+      font-size: 14px;
+      color: #64748b;
+      margin-top: 4px;
+    }
+
+    /* Upload Area */
+    .upload-area {
+      border: 2px dashed var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: white;
+      box-shadow: var(--shadow-sm);
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .upload-area:hover, .upload-area.drag-over {
+      border-color: var(--color-accent);
+      background: #f0f7ff;
+    }
+
+    .upload-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+      opacity: 0.6;
+    }
+
+    .upload-text {
+      font-size: 16px;
+      font-weight: 500;
+    }
+
+    .upload-hint {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 8px;
+    }
+
+    /* Photo Grid */
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .photo-item {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .photo-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .photo-delete {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.6);
+      color: white;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .photo-count {
+      text-align: center;
+      font-size: 14px;
+      color: #64748b;
+      margin-top: 12px;
+    }
+
+    .photo-count.warning {
+      color: #ef4444;
+    }
+
+    /* Mode Selector */
+    .mode-section {
+      margin-top: 24px;
+    }
+
+    .mode-section h3 {
+      font-size: 16px;
+      margin-bottom: 12px;
+      color: var(--color-primary);
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .mode-btn {
+      padding: 12px 16px;
+      border: 2px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: white;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.15s;
+      min-height: 44px;
+    }
+
+    .mode-btn:hover {
+      border-color: var(--color-accent);
+    }
+
+    .mode-btn.active {
+      border-color: var(--color-accent);
+      background: var(--color-accent);
+      color: white;
+    }
+
+    /* Background Selector */
+    .bg-section {
+      margin-top: 24px;
+    }
+
+    .bg-section h3 {
+      font-size: 16px;
+      margin-bottom: 12px;
+      color: var(--color-primary);
+    }
+
+    .bg-grid {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bg-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      border: 2px solid var(--color-border);
+      background: transparent;
+      cursor: pointer;
+      padding: 4px;
+      transition: all 0.15s;
+    }
+
+    .bg-btn:hover {
+      border-color: var(--color-accent);
+    }
+
+    .bg-btn.active {
+      border-color: var(--color-accent);
+      box-shadow: 0 0 0 2px var(--color-accent);
+    }
+
+    .bg-swatch {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 8px;
+    }
+
+    .bg-pattern {
+      background-color: #faf7f2;
+      background-image:
+        radial-gradient(circle at 25% 25%, rgba(0,0,0,0.04) 1px, transparent 1px),
+        radial-gradient(circle at 75% 75%, rgba(0,0,0,0.04) 1px, transparent 1px);
+      background-size: 8px 8px;
+    }
+
+    /* Action Buttons */
+    .actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 14px 20px;
+      border-radius: var(--radius-lg);
+      border: none;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 44px;
+      transition: all 0.15s;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--color-primary);
+      color: white;
+    }
+
+    .btn-primary:not(:disabled):hover {
+      background: #334155;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: white;
+      color: var(--color-text);
+      border: 2px solid var(--color-border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--color-primary);
+    }
+
+    /* Result Area */
+    .result-section {
+      margin-top: 32px;
+      background: white;
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .result-section h3 {
+      font-size: 16px;
+      margin-bottom: 16px;
+      color: var(--color-primary);
+    }
+
+    .result-preview {
+      width: 100%;
+      border-radius: var(--radius-md);
+      margin-bottom: 16px;
+    }
+
+    .result-actions {
+      display: flex;
+      gap: 12px;
+    }
+
+    /* Loading State */
+    .loading {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: var(--color-primary);
+      color: white;
+      padding: 12px 24px;
+      border-radius: 24px;
+      font-size: 14px;
+      opacity: 0;
+      transition: all 0.3s;
+      z-index: 100;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: #94a3b8;
+    }
+
+    /* Hidden file input */
+    .hidden-input {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="app">
+      <header class="header">
+        <h1>📷 照片拼接工具</h1>
+        <p>上传照片，一键拼接成组合图</p>
+      </header>
+
+      <!-- Upload Area -->
+      <div
+        class="upload-area"
+        :class="{ 'drag-over': isDragging }"
+        @click="$refs.fileInput.click()"
+        @dragover.prevent="isDragging = true"
+        @dragleave="isDragging = false"
+        @drop.prevent="handleDrop"
+      >
+        <div class="upload-icon">📁</div>
+        <div class="upload-text">点击或拖拽上传照片</div>
+        <div class="upload-hint">最多支持 9 张 · 支持 JPG/PNG</div>
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          class="hidden-input"
+          ref="fileInput"
+          @change="handleFileSelect"
+        >
+      </div>
+
+      <!-- Photo Count -->
+      <div class="photo-count" :class="{ warning: photos.length >= 9 }" v-if="photos.length > 0">
+        已上传 {{ photos.length }}/9 张照片
+      </div>
+
+      <!-- Photo Grid -->
+      <div class="photo-grid" v-if="photos.length > 0">
+        <div v-for="photo in photos" :key="photo.id" class="photo-item">
+          <img :src="photo.url" :alt="photo.name">
+          <button class="photo-delete" @click.stop="removePhoto(photo.id)">✕</button>
+        </div>
+      </div>
+
+      <!-- Mode Selector -->
+      <div class="mode-section" v-if="photos.length > 0">
+        <h3>选择拼接模式</h3>
+        <div class="mode-grid">
+          <button
+            v-for="mode in modes"
+            :key="mode.value"
+            class="mode-btn"
+            :class="{ active: activeMode === mode.value }"
+            @click="activeMode = mode.value"
+          >
+            {{ mode.label }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Background Selector (Free mode only) -->
+      <div class="bg-section" v-if="photos.length > 0 && activeMode === 'free'">
+        <h3>选择背景</h3>
+        <div class="bg-grid">
+          <button
+            v-for="bg in backgrounds"
+            :key="bg.value"
+            class="bg-btn"
+            :class="{ active: activeBg === bg.value }"
+            @click="activeBg = bg.value"
+            :title="bg.label"
+          >
+            <span
+              v-if="bg.type === 'color'"
+              class="bg-swatch"
+              :style="{ background: bg.color }"
+            ></span>
+            <span v-else class="bg-swatch bg-pattern"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="actions" v-if="photos.length > 0">
+        <button
+          class="btn btn-primary"
+          @click="generate"
+          :disabled="isGenerating || photos.length === 0"
+        >
+          <span v-if="isGenerating" class="loading">
+            <span class="spinner"></span>
+            生成中...
+          </span>
+          <span v-else>拼接生成</span>
+        </button>
+        <button class="btn btn-secondary" @click="clearAll">清空</button>
+      </div>
+
+      <!-- Result Section -->
+      <div class="result-section" v-if="resultImage">
+        <h3>✨ 拼接结果</h3>
+        <img :src="resultImage" alt="拼接结果" class="result-preview">
+        <div class="result-actions">
+          <button class="btn btn-primary" @click="download">下载</button>
+          <button class="btn btn-secondary" @click="regenerate">重新拼接</button>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div class="empty-state" v-if="photos.length === 0 && !resultImage">
+        还没有上传照片哦～
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" :class="{ show: toast.show }">
+      {{ toast.message }}
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref, reactive, onMounted } = Vue;
+
+    createApp({
+      setup() {
+        // State
+        const photos = ref([]);
+        const isDragging = ref(false);
+        const isGenerating = ref(false);
+        const activeMode = ref('vertical');
+        const activeBg = ref('cream');
+        const resultImage = ref('');
+        const fileInput = ref(null);
+
+        const backgrounds = [
+          { label: '米白', value: 'cream', type: 'color', color: '#faf7f2' },
+          { label: '浅灰', value: 'lightgray', type: 'color', color: '#e8eaed' },
+          { label: '淡粉', value: 'lightpink', type: 'color', color: '#fce4ec' },
+          { label: '淡蓝', value: 'lightblue', type: 'color', color: '#e3f2fd' },
+          { label: '薄荷', value: 'mint', type: 'color', color: '#e0f2f1' },
+          { label: '暖黄', value: 'warm', type: 'color', color: '#fff8e1' },
+          { label: '纯白', value: 'white', type: 'color', color: '#ffffff' },
+          { label: '纹理', value: 'pattern', type: 'texture', color: '#faf7f2' },
+        ];
+
+        const modes = [
+          { label: '上下拼接', value: 'vertical' },
+          { label: '左右拼接', value: 'horizontal' },
+          { label: '网格拼接', value: 'grid' },
+          { label: '自由拼贴', value: 'free' },
+        ];
+
+        const toast = reactive({ show: false, message: '' });
+
+        // Toast helper
+        function showToast(message) {
+          toast.message = message;
+          toast.show = true;
+          setTimeout(() => (toast.show = false), 2000);
+        }
+
+        // ID generator
+        let idCounter = 0;
+        function generateId() {
+          return `photo_${Date.now()}_${idCounter++}`;
+        }
+
+        // File handling
+        function handleFileSelect(event) {
+          const files = event.target.files;
+          processFiles(files);
+          event.target.value = ''; // Reset input
+        }
+
+        function handleDrop(event) {
+          isDragging.value = false;
+          const files = event.dataTransfer.files;
+          processFiles(files);
+        }
+
+        function processFiles(files) {
+          const remaining = 9 - photos.value.length;
+          if (remaining <= 0) {
+            showToast('最多支持 9 张照片');
+            return;
+          }
+
+          const filesToProcess = Array.from(files).slice(0, remaining);
+          const newPhotos = [];
+
+          filesToProcess.forEach(file => {
+            if (!file.type.startsWith('image/')) return;
+            const url = URL.createObjectURL(file);
+            newPhotos.push({
+              id: generateId(),
+              name: file.name,
+              file,
+              url,
+            });
+          });
+
+          if (newPhotos.length === 0) {
+            showToast('请选择图片文件');
+            return;
+          }
+
+          photos.value = [...photos.value, ...newPhotos];
+
+          if (files.length > remaining) {
+            showToast(`已添加 ${newPhotos.length} 张，最多支持 9 张`);
+          }
+        }
+
+        // Remove photo
+        function removePhoto(id) {
+          const photo = photos.value.find(p => p.id === id);
+          if (photo) URL.revokeObjectURL(photo.url);
+          photos.value = photos.value.filter(p => p.id !== id);
+        }
+
+        // Clear all
+        function clearAll() {
+          photos.value.forEach(p => URL.revokeObjectURL(p.url));
+          photos.value = [];
+          resultImage.value = '';
+          showToast('已清空');
+        }
+
+        // Load image helper
+        function loadImage(url) {
+          return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = url;
+          });
+        }
+
+        // Generate stitched image
+        async function generate() {
+          if (photos.value.length === 0) return;
+
+          isGenerating.value = true;
+
+          try {
+            const GAP = 8;
+            const images = await Promise.all(
+              photos.value.map(p => loadImage(p.url))
+            );
+
+            let canvas, ctx;
+
+            switch (activeMode.value) {
+              case 'vertical': {
+                const width = Math.min(...images.map(img => img.width));
+                const totalHeight = images.reduce((sum, img) => {
+                  return sum + (img.height / img.width * width);
+                }, 0) + GAP * (images.length - 1);
+
+                canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = totalHeight;
+                ctx = canvas.getContext('2d');
+
+                let y = 0;
+                for (const img of images) {
+                  const h = img.height / img.width * width;
+                  ctx.drawImage(img, 0, y, width, h);
+                  y += h + GAP;
+                }
+                break;
+              }
+
+              case 'horizontal': {
+                const height = Math.min(...images.map(img => img.height));
+                const totalWidth = images.reduce((sum, img) => {
+                  return sum + (img.width / img.height * height);
+                }, 0) + GAP * (images.length - 1);
+
+                canvas = document.createElement('canvas');
+                canvas.width = totalWidth;
+                canvas.height = height;
+                ctx = canvas.getContext('2d');
+
+                let x = 0;
+                for (const img of images) {
+                  const w = img.width / img.height * height;
+                  ctx.drawImage(img, x, 0, w, height);
+                  x += w + GAP;
+                }
+                break;
+              }
+
+              case 'grid': {
+                const cols = 2;
+                const rows = Math.ceil(images.length / cols);
+                const itemWidth = 300;
+                let maxRowHeight = 0;
+                const rowHeights = [];
+
+                // Calculate row heights
+                for (let r = 0; r < rows; r++) {
+                  let rowMaxH = 0;
+                  for (let c = 0; c < cols; c++) {
+                    const idx = r * cols + c;
+                    if (idx >= images.length) break;
+                    const h = images[idx].height / images[idx].width * itemWidth;
+                    rowMaxH = Math.max(rowMaxH, h);
+                  }
+                  rowHeights.push(rowMaxH);
+                }
+
+                const totalWidth = cols * itemWidth + GAP;
+                const totalHeight = rowHeights.reduce((a, b) => a + b, 0) + GAP * (rows - 1);
+
+                canvas = document.createElement('canvas');
+                canvas.width = totalWidth;
+                canvas.height = totalHeight;
+                ctx = canvas.getContext('2d');
+
+                let y = 0;
+                for (let r = 0; r < rows; r++) {
+                  let x = 0;
+                  for (let c = 0; c < cols; c++) {
+                    const idx = r * cols + c;
+                    if (idx >= images.length) break;
+                    const img = images[idx];
+                    const h = img.height / img.width * itemWidth;
+                    ctx.drawImage(img, x, y, itemWidth, h);
+                    x += itemWidth + GAP;
+                  }
+                  y += rowHeights[r] + GAP;
+                }
+                break;
+              }
+
+              case 'free': {
+                // 先将所有图片缩放到合理尺寸（长边 max 250px）
+                const MAX_DIM = 250;
+                const GAP = 15;
+                const scaledImages = images.map(img => {
+                  const ratio = Math.min(MAX_DIM / img.width, MAX_DIM / img.height, 1);
+                  return { img, w: img.width * ratio, h: img.height * ratio };
+                });
+
+                // 估算 canvas 尺寸：按网格排列的包围盒
+                const cols = Math.ceil(Math.sqrt(scaledImages.length));
+                const rows = Math.ceil(scaledImages.length / cols);
+                const canvasWidth = cols * (MAX_DIM + GAP) + GAP;
+                const canvasHeight = rows * (MAX_DIM + GAP) + GAP;
+
+                canvas = document.createElement('canvas');
+                canvas.width = canvasWidth;
+                canvas.height = canvasHeight;
+                ctx = canvas.getContext('2d');
+
+                // 绘制背景
+                const bg = backgrounds.find(b => b.value === activeBg.value);
+                if (bg?.type === 'texture') {
+                  ctx.fillStyle = bg.color;
+                  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+                  // 点状纹理
+                  ctx.fillStyle = 'rgba(0,0,0,0.04)';
+                  for (let ty = 0; ty < canvasHeight; ty += 8) {
+                    for (let tx = 0; tx < canvasWidth; tx += 8) {
+                      if ((tx + ty) % 16 === 0) {
+                        ctx.beginPath();
+                        ctx.arc(tx + 4, ty + 4, 1.5, 0, Math.PI * 2);
+                        ctx.fill();
+                      }
+                    }
+                  }
+                } else {
+                  ctx.fillStyle = bg?.color || '#ffffff';
+                  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+                }
+
+                // 碰撞检测放置
+                const placed = [];
+                for (const { img, w, h } of scaledImages) {
+                  let isPlaced = false;
+
+                  // 尝试随机放置，最多 100 次
+                  for (let attempt = 0; attempt < 100 && !isPlaced; attempt++) {
+                    const rotation = (Math.random() - 0.5) * 16; // -8° ~ 8°
+                    const x = Math.random() * (canvasWidth - w);
+                    const y = Math.random() * (canvasHeight - h);
+                    const rect = { x, y, w, h };
+
+                    const hasOverlap = placed.some(p =>
+                      x < p.x + p.w + GAP && x + w > p.x - GAP &&
+                      y < p.y + p.h + GAP && y + h > p.y - GAP
+                    );
+
+                    if (!hasOverlap) {
+                      ctx.save();
+                      ctx.translate(x + w / 2, y + h / 2);
+                      ctx.rotate(rotation * Math.PI / 180);
+                      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+                      ctx.restore();
+                      placed.push(rect);
+                      isPlaced = true;
+                    }
+                  }
+
+                  // Fallback：按顺序排列
+                  if (!isPlaced) {
+                    const idx = placed.length;
+                    const col = idx % cols;
+                    const row = Math.floor(idx / cols);
+                    const x = col * (MAX_DIM + GAP) + GAP;
+                    const y = row * (MAX_DIM + GAP) + GAP;
+                    const rotation = (Math.random() - 0.5) * 16;
+
+                    ctx.save();
+                    ctx.translate(x + w / 2, y + h / 2);
+                    ctx.rotate(rotation * Math.PI / 180);
+                    ctx.drawImage(img, -w / 2, -h / 2, w, h);
+                    ctx.restore();
+                    placed.push({ x, y, w, h });
+                  }
+                }
+                break;
+              }
+            }
+
+            resultImage.value = canvas.toDataURL('image/png');
+            showToast('拼接成功！');
+          } catch (err) {
+            showToast('生成失败，请重试');
+            console.error(err);
+          } finally {
+            isGenerating.value = false;
+          }
+        }
+
+        // Regenerate
+        function regenerate() {
+          resultImage.value = '';
+          setTimeout(generate, 100);
+        }
+
+        // Download
+        function download() {
+          const link = document.createElement('a');
+          link.href = resultImage.value;
+          link.download = `photo-stitch_${Date.now()}.png`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          showToast('已开始下载');
+        }
+
+        return {
+          photos,
+          isDragging,
+          isGenerating,
+          activeMode,
+          activeBg,
+          backgrounds,
+          resultImage,
+          modes,
+          toast,
+          fileInput,
+          handleFileSelect,
+          handleDrop,
+          removePhoto,
+          clearAll,
+          generate,
+          regenerate,
+          download,
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
